@@ -154,7 +154,9 @@ func readDevlistReply(reader io.Reader) ([]Device, error) {
 		return nil, fmt.Errorf("%w: status=%d", errUSBIPStatus, status)
 	}
 
-	devices := make([]Device, 0, count)
+	// Grow with actual records rather than allocating based on an unverified header.
+	devices := make([]Device, 0)
+
 	for range count {
 		device, err := readDevice(reader)
 		if err != nil {

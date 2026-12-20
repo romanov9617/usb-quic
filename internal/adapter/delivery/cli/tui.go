@@ -14,6 +14,7 @@ import (
 	"usb-quic/internal/adapter/usbip"
 	"usb-quic/internal/adapter/usbiphost"
 	"usb-quic/internal/certificates"
+	"usb-quic/internal/doctor"
 )
 
 const (
@@ -32,8 +33,7 @@ type dashboard struct {
 func newTUICommand(runtime Runtime, opts *rootOptions) *cobra.Command {
 	var (
 		cmd      cobra.Command
-		host     string
-		certDir  string
+		probe    doctor.Options
 		language string
 	)
 
@@ -44,8 +44,7 @@ func newTUICommand(runtime Runtime, opts *rootOptions) *cobra.Command {
 {{.Short}}. Omit the role to choose it interactively.
 {{.LocalFlags.FlagUsages}}      --tcp-port int   USB/IP TCP port (default 3240)
 `)
-	cmd.Flags().StringVarP(&host, "remote", "r", localTCPHost, "USB/IP host or local client proxy")
-	cmd.Flags().StringVar(&certDir, "cert-dir", "/etc/usb-quic", "directory containing service certificates")
+	registerProbeFlags(&cmd, &probe)
 	cmd.Flags().StringVar(&language, "lang", "auto", "interface language: auto, en, ru")
 	englishHelp := cmd.HelpFunc()
 	cmd.SetHelpFunc(func(cmd *cobra.Command, args []string) {
@@ -62,6 +61,9 @@ func newTUICommand(runtime Runtime, opts *rootOptions) *cobra.Command {
   -r, --remote HOST    Адрес USB/IP или локального прокси (127.0.0.1)
       --tcp-port PORT  TCP-порт USB/IP (3240)
       --cert-dir DIR   Каталог сертификатов (/etc/usb-quic)
+      --quic-server HOST:PORT  Диагностика QUIC и mTLS на клиенте
+      --tls-server-name NAME   Ожидаемое имя сервера для диагностики
+      --tls-crl FILE           Обязательный CRL для диагностики
       --lang LANG      Язык интерфейса: auto, ru, en (по умолчанию auto)
   -h, --help           Справка
 `)
@@ -80,8 +82,8 @@ func newTUICommand(runtime Runtime, opts *rootOptions) *cobra.Command {
 			}
 		}
 
-		endpoint := usbip.Endpoint{Host: host, Port: opts.tcpPort}
-		panels := dashboard{Runtime: runtime, lang: lang}.panels(endpoint, certDir)
+		probe.Endpoint.Port = opts.tcpPort
+		panels := dashboard{Runtime: runtime, lang: lang}.panels(probe)
 
 		return tui.Run(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout(), panels, role, lang)
 	}
@@ -89,7 +91,9 @@ func newTUICommand(runtime Runtime, opts *rootOptions) *cobra.Command {
 	return &cmd
 }
 
-func (runtime dashboard) panels(endpoint usbip.Endpoint, certDir string) []tui.Panel {
+func (runtime dashboard) panels(probe doctor.Options) []tui.Panel {
+	endpoint, certDir := probe.Endpoint, probe.CertDir
+
 	return []tui.Panel{
 		{
 			Role: serverRole, Source: runtime.lang.Text("Local USB") + "  /  usbip-host",
@@ -97,6 +101,7 @@ func (runtime dashboard) panels(endpoint usbip.Endpoint, certDir string) []tui.P
 				{Name: "Devices", Empty: "No local USB devices found", Load: runtime.localRows(false), CertDir: ""},
 				{Name: "Exported", Empty: "No devices bound to usbip-host", Load: runtime.localRows(true), CertDir: ""},
 				runtime.certificateTab(certDir, serverRole, clientRole),
+				doctorTab(probe, true, runtime.lang),
 			},
 		},
 		{
@@ -105,6 +110,7 @@ func (runtime dashboard) panels(endpoint usbip.Endpoint, certDir string) []tui.P
 				{Name: "Remote", Empty: "No devices exported by this host", Load: runtime.remoteRows(endpoint), CertDir: ""},
 				{Name: "Ports", Empty: "No imported USB devices", Load: runtime.portRows, CertDir: ""},
 				runtime.certificateTab(certDir, clientRole, serverRole),
+				doctorTab(probe, false, runtime.lang),
 			},
 		},
 	}

@@ -11,13 +11,7 @@ import (
 
 	"usb-quic/internal/certificates"
 	"usb-quic/internal/config"
-)
-
-// Separate ALPN identifiers prevent a configured mTLS client from silently
-// connecting to a server configured for one-way authentication.
-const (
-	tlsProto  = "usb-quic/1"
-	mtlsProto = "usb-quic-mtls/1"
+	"usb-quic/internal/transport"
 )
 
 var (
@@ -74,20 +68,16 @@ func clientTLSConfig(cfg config.Daemon) (*tls.Config, error) {
 		return nil, err
 	}
 
-	//nolint:exhaustruct_v5 // Use standard certificate verification and system roots by default.
-	client := &tls.Config{
-		MinVersion: tls.VersionTLS13,
-		ServerName: name,
-		NextProtos: []string{tlsProto},
-	}
+	var (
+		roots    *x509.CertPool
+		identity []tls.Certificate
+	)
 
 	if opts.CA != "" {
-		roots, err := loadCAs(opts.CA)
+		roots, err = loadCAs(opts.CA)
 		if err != nil {
 			return nil, err
 		}
-
-		client.RootCAs = roots
 	}
 
 	if opts.Cert != "" || opts.Key != "" {
@@ -96,11 +86,10 @@ func clientTLSConfig(cfg config.Daemon) (*tls.Config, error) {
 			return nil, err
 		}
 
-		client.Certificates = []tls.Certificate{cert}
-		client.NextProtos = []string{mtlsProto}
+		identity = []tls.Certificate{cert}
 	}
 
-	return withRevocations(client, opts.CRL, opts.CA)
+	return withRevocations(transport.ClientTLS(name, roots, identity), opts.CRL, opts.CA)
 }
 
 func serverTLSConfig(cfg config.Daemon) (*tls.Config, error) {
@@ -130,7 +119,7 @@ func serverTLSConfig(cfg config.Daemon) (*tls.Config, error) {
 	server := &tls.Config{
 		MinVersion:   tls.VersionTLS13,
 		Certificates: []tls.Certificate{cert},
-		NextProtos:   []string{tlsProto},
+		NextProtos:   []string{transport.TLSProtocol},
 	}
 
 	if !opts.ServerOnly {
@@ -141,7 +130,7 @@ func serverTLSConfig(cfg config.Daemon) (*tls.Config, error) {
 
 		server.ClientAuth = tls.RequireAndVerifyClientCert
 		server.ClientCAs = roots
-		server.NextProtos = []string{mtlsProto}
+		server.NextProtos = []string{transport.MutualTLSProtocol}
 	}
 
 	return withRevocations(server, opts.CRL, opts.ClientCA)

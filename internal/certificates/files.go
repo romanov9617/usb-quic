@@ -142,6 +142,15 @@ func validateIdentity(chain, key []byte, role string) error {
 		return fmt.Errorf("parse leaf: %w", err)
 	}
 
+	return CheckRole(leaf, role)
+}
+
+// CheckRole validates leaf usage and server subject alternative names.
+func CheckRole(leaf *x509.Certificate, role string) error {
+	if leaf.IsCA || (role != client && role != server) {
+		return errIdentity
+	}
+
 	usage := x509.ExtKeyUsageClientAuth
 	if role == server {
 		usage = x509.ExtKeyUsageServerAuth

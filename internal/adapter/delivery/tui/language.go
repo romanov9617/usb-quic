@@ -94,8 +94,37 @@ func (lang Language) Error(err error) string {
 func russian() map[string]string {
 	messages := russianDashboard()
 	maps.Copy(messages, russianCertificates())
+	maps.Copy(messages, russianDoctor())
 
 	return messages
+}
+
+func russianDoctor() map[string]string {
+	//nolint:gosec // G101: these are translated key-permission labels, not secrets.
+	return map[string]string{
+		"Doctor": "Диагностика", "CHECK": "ПРОВЕРКА",
+		"Check files and access in --cert-dir":  "Проверьте файлы и права в --cert-dir",
+		"Check the issuer and refresh the CRL":  "Проверьте издателя и обновите CRL",
+		"Check usbipd and its TCP port":         "Проверьте usbipd и его TCP-порт",
+		"Check the client proxy and --tcp-port": "Проверьте клиентский прокси и --tcp-port",
+		"Check UDP, server name and peer trust": "Проверьте UDP, имя сервера и доверенные CA",
+		"FAIL":                                  "Ошибка", "WARN": "Внимание", "SKIP": "Пропущено",
+		"Kernel release":                                       "Версия ядра",
+		"USB export driver":                                    "Драйвер экспорта USB",
+		"Imported USB devices":                                 "Подключённые USB-устройства",
+		"USB/IP device list":                                   "Список устройств USB/IP",
+		"Supply --quic-server HOST:PORT":                       "Укажите --quic-server HOST:PORT",
+		"Fix credentials first":                                "Сначала проверьте файлы mTLS",
+		"Matching private key":                                 "Соответствие ключа сертификату",
+		"Private key permissions":                              "Права на закрытый ключ",
+		"Restrict key permissions to 0600":                     "Ограничьте права на ключ до 0600",
+		"CRL signature and dates":                              "Подпись и срок действия CRL",
+		"No revocation list":                                   "Нет списка отзыва",
+		"Certificate role and dates":                           "Назначение и срок сертификата",
+		"Peer CA bundle":                                       "Доверенные CA другой стороны",
+		"expected a CA certificate":                            "Ожидается сертификат CA",
+		"Passed: %d · Warnings: %d · Errors: %d · Skipped: %d": "Успешно: %d · Внимание: %d · Ошибки: %d · Пропущено: %d",
+	}
 }
 
 func russianCertificates() map[string]string {
