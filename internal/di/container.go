@@ -39,7 +39,6 @@ const (
 	devRSAKeyBits             = 2048
 )
 
-var errDevTLSRequired = errors.New("dev insecure tls is required for current quic transport")
 var errUnknownTransportMode = errors.New("unknown daemon transport mode")
 
 // Streams contains process streams used by commands.
@@ -160,6 +159,10 @@ func newDaemonRun(logger *logging.Logger) daemon.RunFunc {
 func runDaemon(ctx context.Context, cfg config.Daemon, logger *logging.Logger) error {
 	switch cfg.TransportMode {
 	case daemonTransportTCP:
+		if cfg.DevInsecureTLS || cfg.TLS != config.DefaultTLS() {
+			return errTCPWithTLS
+		}
+
 		err := runtimedaemon.New(cfg, logger).Run(ctx)
 		if err != nil {
 			return fmt.Errorf("run tcp daemon: %w", err)
@@ -218,6 +221,7 @@ func runQUICServerDaemon(ctx context.Context, cfg config.Daemon, logger *logging
 		"quic daemon listening",
 		slog.String("quic_listen", listener.Addr().String()),
 		slog.String("tcp_upstream", cfg.Upstream),
+		slog.String("protocol", tlsConfig.NextProtos[0]),
 	)
 
 	go func() {
@@ -236,31 +240,16 @@ func runQUICServerDaemon(ctx context.Context, cfg config.Daemon, logger *logging
 	return nil
 }
 
-func clientTLSConfig(cfg config.Daemon) (*tls.Config, error) {
-	if !cfg.DevInsecureTLS {
-		return nil, errDevTLSRequired
-	}
-
-	//nolint:exhaustruct // Dev-only TLS config sets only fields needed by quic-go.
-	return &tls.Config{
-		InsecureSkipVerify: true, //nolint:gosec // Explicit dev-only smoke-test mode.
-		NextProtos:         []string{devNextProto},
-	}, nil
-}
-
-func serverTLSConfig(cfg config.Daemon) (*tls.Config, error) {
-	if !cfg.DevInsecureTLS {
-		return nil, errDevTLSRequired
-	}
-
+func devServerTLSConfig() (*tls.Config, error) {
 	cert, err := devSelfSignedCert()
 	if err != nil {
 		return nil, err
 	}
 
-	//nolint:exhaustruct // Dev-only TLS config sets only fields needed by quic-go.
+	//nolint:exhaustruct_v5 // Dev-only TLS config sets only fields needed by quic-go.
 	return &tls.Config{
 		Certificates: []tls.Certificate{cert},
+		MinVersion:   tls.VersionTLS13,
 		NextProtos:   []string{devNextProto},
 	}, nil
 }
@@ -271,10 +260,10 @@ func devSelfSignedCert() (tls.Certificate, error) {
 		return tls.Certificate{}, fmt.Errorf("generate dev tls key: %w", err)
 	}
 
-	//nolint:exhaustruct // Dev certificate sets only fields required for a local handshake.
+	//nolint:exhaustruct_v5 // Dev certificate sets only fields required for a local handshake.
 	template := x509.Certificate{
 		SerialNumber: big.NewInt(time.Now().UnixNano()),
-		Subject: pkix.Name{ //nolint:exhaustruct // CommonName is enough for the dev certificate.
+		Subject: pkix.Name{ //nolint:exhaustruct_v5 // CommonName is enough for the dev certificate.
 			CommonName: "usb-quic-dev",
 		},
 		NotBefore: time.Now().Add(-time.Minute),

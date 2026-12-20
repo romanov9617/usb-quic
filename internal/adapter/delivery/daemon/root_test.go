@@ -31,6 +31,13 @@ func TestRootHelpMatchesProductShape(t *testing.T) {
   --quic-server ADDRESS  QUIC server address for quic-client mode
   --quic-listen ADDRESS  QUIC listen address for quic-server mode
   --upstream ADDRESS     TCP upstream address for tcp and quic-server modes
+  --tls-cert FILE        PEM certificate chain (server or mTLS client)
+  --tls-key FILE         Matching PEM private key
+  --tls-ca FILE          Client: trusted server CAs (default: system roots)
+  --tls-server-name NAME Client: expected DNS name or IP (default: QUIC host)
+  --tls-client-ca FILE   Server: require clients signed by these CAs
+  --tls-crl FILE         Check peer against signed PEM CRL (explicit CA required)
+  --tls-server-only      Server: explicitly allow unauthenticated clients
   --insecure-dev-tls     Use development-only insecure TLS
   -d, --debug            Enable debug logging
   -v, --version          Show version
@@ -104,6 +111,7 @@ func TestRunPassesConfigToService(t *testing.T) {
 			Daemonize:      false,
 			Debug:          false,
 			DevInsecureTLS: false,
+			TLS:            config.DefaultTLS(),
 			PIDFile:        "",
 			QUICAddr:       "",
 			QUICListen:     "",
@@ -138,6 +146,7 @@ func TestRunPassesConfigToService(t *testing.T) {
 		Daemonize:      true,
 		Debug:          true,
 		DevInsecureTLS: false,
+		TLS:            config.DefaultTLS(),
 		PIDFile:        testPIDFile,
 		QUICAddr:       defaultQUICAddress,
 		QUICListen:     defaultQUICAddress,
@@ -163,6 +172,7 @@ func TestRunPassesUSBQUICConfigToService(t *testing.T) {
 			Daemonize:      false,
 			Debug:          false,
 			DevInsecureTLS: false,
+			TLS:            config.DefaultTLS(),
 			PIDFile:        "",
 			QUICAddr:       "",
 			QUICListen:     "",
@@ -200,6 +210,7 @@ func TestRunPassesUSBQUICConfigToService(t *testing.T) {
 		Daemonize:      false,
 		Debug:          false,
 		DevInsecureTLS: true,
+		TLS:            config.DefaultTLS(),
 		PIDFile:        "",
 		QUICAddr:       "127.0.0.1:14242",
 		QUICListen:     "127.0.0.1:24242",
@@ -210,6 +221,32 @@ func TestRunPassesUSBQUICConfigToService(t *testing.T) {
 	}
 	if runner.config != want {
 		t.Fatalf("unexpected config: got=%+v want=%+v", runner.config, want)
+	}
+}
+
+func TestClientTLSFlags(t *testing.T) {
+	t.Parallel()
+
+	var runner recordingRunner
+
+	cmd := NewRootCommandWithRuntime(nil, nil, nil, Runtime{LogLevel: nil, Run: runner.Run})
+	cmd.SetArgs([]string{
+		"--tls-ca", "roots.pem", "--tls-server-name", "usb.example",
+		"--tls-crl", "ca.crl.pem",
+		"--tls-cert", "client.pem", "--tls-key", "client.key",
+	})
+
+	err := cmd.Execute()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := config.TLS{
+		Cert: "client.pem", Key: "client.key", CA: "roots.pem",
+		ServerName: "usb.example", ClientCA: "", ServerOnly: false, CRL: "ca.crl.pem",
+	}
+	if runner.config.TLS != want || runner.config.DevInsecureTLS {
+		t.Fatalf("unexpected TLS settings: %+v", runner.config)
 	}
 }
 
@@ -225,6 +262,7 @@ func TestVersionDoesNotCallService(t *testing.T) {
 			Daemonize:      false,
 			Debug:          false,
 			DevInsecureTLS: false,
+			TLS:            config.DefaultTLS(),
 			PIDFile:        "",
 			QUICAddr:       "",
 			QUICListen:     "",

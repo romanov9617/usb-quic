@@ -31,6 +31,7 @@ type rootOptions struct {
 	daemon         bool
 	debug          bool
 	devInsecureTLS bool
+	tls            config.TLS
 	pidFile        string
 	quicAddr       string
 	quicListen     string
@@ -69,6 +70,7 @@ func NewRootCommandWithRuntime(stdin io.Reader, stdout, stderr io.Writer, runtim
 		daemon:         false,
 		debug:          false,
 		devInsecureTLS: false,
+		tls:            config.DefaultTLS(),
 		pidFile:        "",
 		quicAddr:       defaultQUICAddress,
 		quicListen:     defaultQUICAddress,
@@ -79,7 +81,7 @@ func NewRootCommandWithRuntime(stdin io.Reader, stdout, stderr io.Writer, runtim
 		version:        false,
 	}
 
-	//nolint:exhaustruct // Cobra commands intentionally set only behavior relevant to this daemon CLI.
+	//nolint:exhaustruct_v5 // Cobra commands intentionally set only behavior relevant to this daemon CLI.
 	cmd := &cobra.Command{
 		Use:           appName + " [options]",
 		Short:         "USB/IP daemon-compatible service over QUIC",
@@ -150,7 +152,19 @@ func registerFlags(cmd *cobra.Command, opts *rootOptions) {
 		opts.upstream,
 		"TCP upstream address for tcp and quic-server modes",
 	)
-	cmd.Flags().BoolVar(
+	registerTLSFlags(cmd, opts)
+}
+
+func registerTLSFlags(cmd *cobra.Command, opts *rootOptions) {
+	flags := cmd.Flags()
+	flags.StringVar(&opts.tls.Cert, "tls-cert", "", "PEM certificate chain")
+	flags.StringVar(&opts.tls.Key, "tls-key", "", "PEM private key")
+	flags.StringVar(&opts.tls.CA, "tls-ca", "", "trusted server CA bundle")
+	flags.StringVar(&opts.tls.ClientCA, "tls-client-ca", "", "required client CA bundle for mTLS")
+	flags.StringVar(&opts.tls.CRL, "tls-crl", "", "signed PEM revocation list for the peer CA")
+	flags.StringVar(&opts.tls.ServerName, "tls-server-name", "", "expected server DNS name or IP")
+	flags.BoolVar(&opts.tls.ServerOnly, "tls-server-only", false, "allow unauthenticated clients")
+	flags.BoolVar(
 		&opts.devInsecureTLS,
 		"insecure-dev-tls",
 		opts.devInsecureTLS,
@@ -166,6 +180,13 @@ func rootHelpTemplate() string {
   --quic-server ADDRESS  QUIC server address for quic-client mode
   --quic-listen ADDRESS  QUIC listen address for quic-server mode
   --upstream ADDRESS     TCP upstream address for tcp and quic-server modes
+  --tls-cert FILE        PEM certificate chain (server or mTLS client)
+  --tls-key FILE         Matching PEM private key
+  --tls-ca FILE          Client: trusted server CAs (default: system roots)
+  --tls-server-name NAME Client: expected DNS name or IP (default: QUIC host)
+  --tls-client-ca FILE   Server: require clients signed by these CAs
+  --tls-crl FILE         Check peer against signed PEM CRL (explicit CA required)
+  --tls-server-only      Server: explicitly allow unauthenticated clients
   --insecure-dev-tls     Use development-only insecure TLS
   -d, --debug            Enable debug logging
   -v, --version          Show version
@@ -201,6 +222,7 @@ func configFromOptions(opts rootOptions) config.Daemon {
 		Daemonize:      opts.daemon,
 		Debug:          opts.debug,
 		DevInsecureTLS: opts.devInsecureTLS,
+		TLS:            opts.tls,
 		PIDFile:        opts.pidFile,
 		QUICAddr:       opts.quicAddr,
 		QUICListen:     opts.quicListen,

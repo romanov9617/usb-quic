@@ -70,7 +70,7 @@ func newAttachCommand(runtime Runtime, rootOpts *rootOptions) *cobra.Command {
 		device: "",
 	}
 
-	//nolint:exhaustruct // Cobra commands intentionally set only behavior relevant to this CLI.
+	//nolint:exhaustruct_v5 // Cobra commands intentionally set only behavior relevant to this CLI.
 	cmd := &cobra.Command{
 		Use:   "attach <args>",
 		Short: "Attach a remote USB device",
@@ -118,7 +118,7 @@ func newDetachCommand(runtime Runtime) *cobra.Command {
 		port: "",
 	}
 
-	//nolint:exhaustruct // Cobra commands intentionally set only behavior relevant to this CLI.
+	//nolint:exhaustruct_v5 // Cobra commands intentionally set only behavior relevant to this CLI.
 	cmd := &cobra.Command{
 		Use:   "detach <args>",
 		Short: "Detach a remote USB device",
@@ -160,7 +160,7 @@ func newListCommand(runtime Runtime, rootOpts *rootOptions) *cobra.Command {
 		device:   false,
 	}
 
-	//nolint:exhaustruct // Cobra commands intentionally set only behavior relevant to this CLI.
+	//nolint:exhaustruct_v5 // Cobra commands intentionally set only behavior relevant to this CLI.
 	cmd := &cobra.Command{
 		Use:   "list [-p|--parsable] <args>",
 		Short: "List exportable or local USB devices",
@@ -196,7 +196,7 @@ func newBindCommand(runtime Runtime) *cobra.Command {
 		busid: "",
 	}
 
-	//nolint:exhaustruct // Cobra commands intentionally set only behavior relevant to this CLI.
+	//nolint:exhaustruct_v5 // Cobra commands intentionally set only behavior relevant to this CLI.
 	cmd := &cobra.Command{
 		Use:   "bind <args>",
 		Short: "Bind device to usbip-host.ko",
@@ -230,7 +230,7 @@ func newUnbindCommand(runtime Runtime) *cobra.Command {
 		busid: "",
 	}
 
-	//nolint:exhaustruct // Cobra commands intentionally set only behavior relevant to this CLI.
+	//nolint:exhaustruct_v5 // Cobra commands intentionally set only behavior relevant to this CLI.
 	cmd := &cobra.Command{
 		Use:   "unbind <args>",
 		Short: "Unbind device from usbip-host.ko",
@@ -260,7 +260,7 @@ func runUnbind(cmd *cobra.Command, runtime Runtime, opts deviceOptions) error {
 }
 
 func newPortCommand(runtime Runtime) *cobra.Command {
-	//nolint:exhaustruct // Cobra commands intentionally set only behavior relevant to this CLI.
+	//nolint:exhaustruct_v5 // Cobra commands intentionally set only behavior relevant to this CLI.
 	return &cobra.Command{
 		Use:   portCommand,
 		Short: "Show imported USB devices",
@@ -605,7 +605,7 @@ func unbindHelpTemplate() string {
 }
 
 func newVersionCommand() *cobra.Command {
-	//nolint:exhaustruct // Cobra commands intentionally set only behavior relevant to this CLI.
+	//nolint:exhaustruct_v5 // Cobra commands intentionally set only behavior relevant to this CLI.
 	return &cobra.Command{
 		Use:   "version",
 		Short: "Show version",

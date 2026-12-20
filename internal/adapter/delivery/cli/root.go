@@ -95,7 +95,7 @@ func NewRootCommandWithRuntime(stdin io.Reader, stdout, stderr io.Writer, runtim
 		tcpPort: adapterusbip.DefaultPort,
 	}
 
-	//nolint:exhaustruct // Cobra commands intentionally set only behavior relevant to this CLI.
+	//nolint:exhaustruct_v5 // Cobra commands intentionally set only behavior relevant to this CLI.
 	cmd := &cobra.Command{
 		Use:           appName + " [--debug] [--log] [--tcp-port PORT] [version]\n             [help] <command> <args>",
 		Short:         "USB/IP-compatible CLI over QUIC",
@@ -127,6 +127,7 @@ func NewRootCommandWithRuntime(stdin io.Reader, stdout, stderr io.Writer, runtim
 		newBindCommand(runtime),
 		newUnbindCommand(runtime),
 		newPortCommand(runtime),
+		newCertCommand(),
 		newVersionCommand(),
 	)
 
@@ -178,6 +179,7 @@ func rootHelpTemplate() string {
   bind       Bind device to usbip-host.ko
   unbind     Unbind device from usbip-host.ko
   port       Show imported USB devices
+  cert       Manage TLS certificates
 `
 }
 

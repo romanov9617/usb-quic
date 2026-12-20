@@ -24,3 +24,5 @@ target
 .codex
 dist/
 __pycache__/
+*.key
+*.pem

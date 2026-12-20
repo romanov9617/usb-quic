@@ -15,15 +15,15 @@ The project currently provides:
 
 ## Status
 
-This project is not production-ready yet. QUIC transport currently requires
-`--insecure-dev-tls`, which uses an ephemeral self-signed server certificate
-and disables certificate verification on the client.
+QUIC supports TLS 1.3 and mutual authentication (mTLS). The systemd examples
+require mTLS. The project remains experimental.
 
 Verified by automated tests:
 
 - USB/IP `DEVLIST` and `IMPORT` protocol handling;
 - local `vhci_hcd`, `usbip-host`, and sysfs adapters using fixtures;
 - TCP and QUIC stream forwarding;
+- TLS and mTLS, including rejection of wrong names and untrusted certificates;
 - CLI behavior for `list`, `attach`, `detach`, `bind`, `unbind`, and `port`.
 
 Not guaranteed:
@@ -72,7 +72,146 @@ binary remains available at its original path, commonly `/usr/sbin/usbip`.
 
 ## Service Setup
 
-The following setup uses development-only insecure TLS.
+### Certificates and trust
+
+The services require systemd with `LoadCredential=` and `%d` support.
+Provision identities from your PKI or use `usb-quic cert` below. Use PEM chains (leaf first, then
+intermediates) and matching unencrypted PEM keys. Keep CA private keys off
+both hosts.
+
+| Host | Identity | Trusted PEM bundle |
+|---|---|---|
+| Server | `server.pem` (`serverAuth`, DNS or IP SAN), `server.key` | `client-ca.pem` for clients |
+| Client | `client.pem` (`clientAuth`), `client.key` | `server-ca.pem` for servers |
+
+Use a dedicated client CA: all accepted clients can access all exported
+devices. Anyone reaching the client's local TCP port can use its identity.
+Keep that port on loopback and block external TCP access to stock `usbipd`
+on port `3240` to prevent bypassing mTLS.
+
+systemd supplies these files to the dynamic service user in its credentials
+directory. On upgrade, migrate old `.env` files using the new examples and
+install all three required files per host before restarting. To rotate files,
+replace them and restart the affected service. This interrupts USB/IP sessions;
+reattach devices afterwards. For CA rotation, deploy overlapping trust bundles,
+rotate identities, then remove old roots, restarting affected services at each
+step. Local CRL checking is opt-in (see below).
+
+### Managing certificates
+
+On a protected signing host, create separate CAs for each role. Replace
+`usb.example.org` with the server DNS name or IP. Give each additional
+client a unique name and output directory.
+
+```bash
+usb-quic cert init-ca --name "USB servers" --out server-ca
+usb-quic cert init-ca --name "USB clients" --out client-ca
+usb-quic cert issue server --ca-dir server-ca --name usb.example.org --out gateway
+usb-quic cert issue client --ca-dir client-ca --name laptop-01 --out laptop
+usb-quic cert inspect gateway/server.pem
+```
+
+`init-ca` creates `ca.pem` and `ca.key`. Default validity is 3650 days for
+CAs and 90 days for leaves (override with `--days`). Each issuance generates
+a fresh Ed25519 key. `--out` must not exist. `inspect` displays dates, SANs
+and SHA-256 fingerprints for each PEM certificate without verifying trust.
+
+Securely transfer only `gateway` and `client-ca/ca.pem` to the server and
+`laptop` and `server-ca/ca.pem` to the client. Verify CA fingerprints over
+an independent channel. Keep both `ca.key` files on the signing host.
+
+```bash
+# On the server
+sudo usb-quic cert install server --cert gateway/server.pem \
+  --key gateway/server.key --peer-ca client-ca/ca.pem
+
+# On the client
+sudo usb-quic cert install client --cert laptop/client.pem \
+  --key laptop/client.key --peer-ca server-ca/ca.pem
+```
+
+`install` creates the three files listed above under `/etc/usb-quic` (or
+`--dir`) with mode `0600`, refusing to overwrite files. Skip the `sudo install`
+steps below and configure `.env`. To rotate, issue a fresh pair into a new
+directory, transfer it to the target host and run, for example:
+
+```bash
+sudo usb-quic cert rotate server --cert gateway-next/server.pem \
+  --key gateway-next/server.key --peer-ca client-ca/ca.pem
+sudo systemctl restart usb-quic-server.service
+```
+
+`rotate` requires all three existing files. Files are replaced individually;
+restart only after a successful update. Use `rotate client` and
+`usb-quic-client.service` for clients. Rotation does not revoke prior certificates.
+
+### Revoking a certificate
+
+Keep a public copy of each issued certificate. On the signing host, revoke
+the leaf using its public PEM; its private key is not needed:
+
+```bash
+usb-quic cert revoke --ca-dir client-ca --cert laptop/client.pem
+```
+
+The resulting signed `client-ca/ca.crl.pem` is the **complete revocation
+history**. Back it up with the CA. Do not delete it or restore an older copy;
+a missing file starts a new list. Use `usb-quic cert crl --ca-dir client-ca`
+to initialize an empty list or refresh an existing one. Republish before
+`Next update` (at most 30 days) and immediately after each revocation.
+
+Transfer only the latest `ca.crl.pem` to the server. For systemd:
+
+```bash
+sudo install -o root -g root -m 0600 ca.crl.pem /etc/usb-quic/client.crl.pem
+sudo systemctl edit usb-quic-server.service
+```
+
+Configure this drop-in once:
+
+```ini
+[Service]
+LoadCredential=client.crl.pem:/etc/usb-quic/client.crl.pem
+```
+
+Append `--tls-crl client.crl.pem` to `USB_QUIC_ARGS` in `/etc/usb-quic/server.env`.
+After every file update, run `sudo systemctl restart usb-quic-server.service`
+to load the CRL and terminate all active sessions. Existing connections
+retain access until restart. Without systemd pass an absolute path to `--tls-crl`.
+
+For server revocation, use `server-ca` and `gateway/server.pem`, distribute
+the CRL to each client and configure `usb-quic-client.service` and `client.env`.
+`--tls-crl` requires `--tls-client-ca` on servers or `--tls-ca` on clients.
+One full CRL covering the direct leaf issuer is supported. Other issuers
+are rejected even if present in the CA bundle. Invalid or expired lists
+prevent startup; expiration at runtime blocks new TLS handshakes. Without
+the flag no revocation checking occurs.
+
+### Running without systemd
+
+```bash
+# Server requiring client authentication
+usb-quicd --transport quic-server --quic-listen 0.0.0.0:4242 \
+  --tls-cert server.pem --tls-key server.key --tls-client-ca client-ca.pem
+
+# Client
+usb-quicd --transport quic-client --quic-server usb.example.org:4242 \
+  --tls-ca server-ca.pem --tls-cert client.pem --tls-key client.key
+```
+
+The client checks the `--quic-server` host against the certificate SAN.
+Use `--tls-server-name usb.example.org` when dialing an IP with a DNS
+certificate. `--tls-ca` replaces the default system roots. Server verification
+occurs on the first local TCP connection.
+
+For server-only TLS, replace `--tls-client-ca client-ca.pem` with
+`--tls-server-only` on the server and omit `--tls-cert` and `--tls-key`
+on the client. Anyone reaching the server can then connect without credentials.
+Both peers must use matching modes. `--insecure-dev-tls` disables server
+verification and is for local testing only, without `--tls-*` options.
+`--transport tcp` is plaintext.
+
+### systemd setup
 
 ### Server machine
 
@@ -80,6 +219,7 @@ The stock `usbipd` must be installed, running, and exporting the required USB
 devices. Configure and start the server-side proxy:
 
 ```bash
+sudo install -o root -g root -m 0600 server.pem server.key client-ca.pem /etc/usb-quic/
 sudo cp /etc/usb-quic/server.env.example /etc/usb-quic/server.env
 sudo systemctl enable --now usb-quic-server.service
 sudo systemctl status usb-quic-server.service
@@ -90,9 +230,10 @@ The example listens for QUIC on UDP port `4242` and forwards streams to stock
 
 ### Client machine
 
-Edit `SERVER_ADDRESS` before enabling the client service:
+Replace `SERVER_ADDRESS` with a name or IP in the server SAN before enabling:
 
 ```bash
+sudo install -o root -g root -m 0600 client.pem client.key server-ca.pem /etc/usb-quic/
 sudo cp /etc/usb-quic/client.env.example /etc/usb-quic/client.env
 sudo editor /etc/usb-quic/client.env
 sudo systemctl enable --now usb-quic-client.service

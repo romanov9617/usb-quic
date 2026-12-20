@@ -4,6 +4,9 @@ linters:
   default: all
 
   disable:
+    # Superseded by exhaustruct_v5 and gomodguard_v2 in the default set.
+    - exhaustruct
+    - gomodguard
     - interfacebloat
     - wsl
     - tagliatelle

@@ -99,8 +99,7 @@ func (daemon *Daemon) Run(ctx context.Context) error {
 func listen(ctx context.Context, cfg config.Daemon) (net.Listener, error) {
 	address := listenAddress(cfg)
 
-	//nolint:exhaustruct // Default ListenConfig is sufficient for daemon lifecycle binding.
-	listenConfig := net.ListenConfig{}
+	var listenConfig net.ListenConfig
 
 	listener, err := listenConfig.Listen(ctx, "tcp", address)
 	if err != nil {
@@ -128,6 +127,15 @@ func listenAddress(cfg config.Daemon) string {
 	}
 
 	host := ""
+	if cfg.TransportMode == "quic-client" {
+		host = "127.0.0.1"
+		if cfg.BindIPv6 && !cfg.BindIPv4 {
+			host = "::1"
+		}
+
+		return net.JoinHostPort(host, strconv.Itoa(cfg.TCPPort))
+	}
+
 	if cfg.BindIPv4 && !cfg.BindIPv6 {
 		host = "0.0.0.0"
 	}

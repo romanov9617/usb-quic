@@ -27,7 +27,7 @@ func (endpoint Endpoint) TCPAddress() url.URL {
 }
 
 func (endpoint Endpoint) url(scheme string) url.URL {
-	//nolint:exhaustruct // Endpoint URLs only need scheme and network authority.
+	//nolint:exhaustruct_v5 // Endpoint URLs only need scheme and network authority.
 	return url.URL{
 		Scheme: scheme,
 		Host: net.JoinHostPort(
