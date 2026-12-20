@@ -27,6 +27,77 @@ func runCert(t *testing.T, success bool, args ...string) string {
 	return output.String()
 }
 
+func TestQUICRevocations(t *testing.T) {
+	t.Parallel()
+
+	const (
+		caDir = "--ca-dir"
+		crl   = "ca.crl.pem"
+		host  = "gateway.example"
+	)
+
+	dir := t.TempDir()
+	clients := filepath.Join(dir, "clients")
+	servers := filepath.Join(dir, "servers")
+	gateway := filepath.Join(dir, "gateway")
+
+	runCert(t, true, "init-ca", "--name", "Clients", "--out", clients)
+	runCert(t, true, "init-ca", "--name", "Servers", "--out", servers)
+	runCert(t, true, "issue", "server", caDir, servers, "--name", host, "--out", gateway)
+	runCert(t, true, "crl", caDir, clients)
+	runCert(t, true, "crl", caDir, servers)
+
+	var server config.Daemon
+
+	server.TLS.Cert = filepath.Join(gateway, "server.pem")
+	server.TLS.Key = filepath.Join(gateway, "server.key")
+	server.TLS.ClientCA = filepath.Join(clients, "ca.pem")
+	server.TLS.CRL = filepath.Join(clients, crl)
+
+	issue := func(name string) config.Daemon {
+		t.Helper()
+
+		out := filepath.Join(dir, name)
+		runCert(t, true, "issue", "client", caDir, clients, "--name", name, "--out", out)
+
+		var cfg config.Daemon
+
+		cfg.TLS.Cert = filepath.Join(out, "client.pem")
+		cfg.TLS.Key = filepath.Join(out, "client.key")
+		cfg.TLS.CA = filepath.Join(servers, "ca.pem")
+		cfg.TLS.CRL = filepath.Join(servers, crl)
+		cfg.QUICAddr = host + ":4242"
+
+		return cfg
+	}
+
+	first := issue("first")
+	second := issue("second")
+
+	checkHandshake(t, server, first, true)
+	runCert(t, false, "revoke", caDir, clients, "--cert", server.TLS.Cert)
+	runCert(t, false, "revoke", caDir, clients)
+	runCert(t, true, "revoke", caDir, clients, "--cert", first.TLS.Cert)
+	checkHandshake(t, server, first, false)
+	checkHandshake(t, server, second, true)
+	runCert(t, true, "revoke", caDir, clients, "--cert", second.TLS.Cert)
+	runCert(t, true, "crl", caDir, clients)
+	checkHandshake(t, server, first, false)
+	checkHandshake(t, server, second, false)
+
+	third := issue("third")
+	checkHandshake(t, server, third, true)
+	runCert(t, true, "revoke", caDir, servers, "--cert", server.TLS.Cert)
+	checkHandshake(t, server, third, false)
+
+	server.TLS.CRL = third.TLS.CRL
+
+	_, err := serverTLSConfig(server)
+	if err == nil {
+		t.Fatal("server accepted a CRL signed by the wrong CA")
+	}
+}
+
 func TestCredentialLifecycle(t *testing.T) {
 	t.Parallel()
 

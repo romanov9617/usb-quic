@@ -161,6 +161,7 @@ func registerTLSFlags(cmd *cobra.Command, opts *rootOptions) {
 	flags.StringVar(&opts.tls.Key, "tls-key", "", "PEM private key")
 	flags.StringVar(&opts.tls.CA, "tls-ca", "", "trusted server CA bundle")
 	flags.StringVar(&opts.tls.ClientCA, "tls-client-ca", "", "required client CA bundle for mTLS")
+	flags.StringVar(&opts.tls.CRL, "tls-crl", "", "signed PEM revocation list for the peer CA")
 	flags.StringVar(&opts.tls.ServerName, "tls-server-name", "", "expected server DNS name or IP")
 	flags.BoolVar(&opts.tls.ServerOnly, "tls-server-only", false, "allow unauthenticated clients")
 	flags.BoolVar(
@@ -184,6 +185,7 @@ func rootHelpTemplate() string {
   --tls-ca FILE          Client: trusted server CAs (default: system roots)
   --tls-server-name NAME Client: expected DNS name or IP (default: QUIC host)
   --tls-client-ca FILE   Server: require clients signed by these CAs
+  --tls-crl FILE         Check peer against signed PEM CRL (explicit CA required)
   --tls-server-only      Server: explicitly allow unauthenticated clients
   --insecure-dev-tls     Use development-only insecure TLS
   -d, --debug            Enable debug logging

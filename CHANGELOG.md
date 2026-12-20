@@ -4,6 +4,8 @@ All notable user-visible changes are documented here.
 
 ## Unreleased
 
+- `usb-quic cert revoke` and `cert crl` maintain signed revocation lists.
+  `usb-quicd --tls-crl` checks peer certificates against a local CRL.
 - `usb-quic cert` creates signing CAs, issues server and client identities,
   inspects PEM bundles, and installs or rotates systemd credentials.
 - QUIC supports verified TLS 1.3 and mTLS with PEM identities and CA bundles.

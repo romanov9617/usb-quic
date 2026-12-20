@@ -95,7 +95,7 @@ install all three required files per host before restarting. To rotate files,
 replace them and restart the affected service. This interrupts USB/IP sessions;
 reattach devices afterwards. For CA rotation, deploy overlapping trust bundles,
 rotate identities, then remove old roots, restarting affected services at each
-step. There is no automatic CRL/OCSP checking.
+step. Local CRL checking is opt-in (see below).
 
 ### Managing certificates
 
@@ -144,6 +144,48 @@ sudo systemctl restart usb-quic-server.service
 `rotate` requires all three existing files. Files are replaced individually;
 restart only after a successful update. Use `rotate client` and
 `usb-quic-client.service` for clients. Rotation does not revoke prior certificates.
+
+### Revoking a certificate
+
+Keep a public copy of each issued certificate. On the signing host, revoke
+the leaf using its public PEM; its private key is not needed:
+
+```bash
+usb-quic cert revoke --ca-dir client-ca --cert laptop/client.pem
+```
+
+The resulting signed `client-ca/ca.crl.pem` is the **complete revocation
+history**. Back it up with the CA. Do not delete it or restore an older copy;
+a missing file starts a new list. Use `usb-quic cert crl --ca-dir client-ca`
+to initialize an empty list or refresh an existing one. Republish before
+`Next update` (at most 30 days) and immediately after each revocation.
+
+Transfer only the latest `ca.crl.pem` to the server. For systemd:
+
+```bash
+sudo install -o root -g root -m 0600 ca.crl.pem /etc/usb-quic/client.crl.pem
+sudo systemctl edit usb-quic-server.service
+```
+
+Configure this drop-in once:
+
+```ini
+[Service]
+LoadCredential=client.crl.pem:/etc/usb-quic/client.crl.pem
+```
+
+Append `--tls-crl client.crl.pem` to `USB_QUIC_ARGS` in `/etc/usb-quic/server.env`.
+After every file update, run `sudo systemctl restart usb-quic-server.service`
+to load the CRL and terminate all active sessions. Existing connections
+retain access until restart. Without systemd pass an absolute path to `--tls-crl`.
+
+For server revocation, use `server-ca` and `gateway/server.pem`, distribute
+the CRL to each client and configure `usb-quic-client.service` and `client.env`.
+`--tls-crl` requires `--tls-client-ca` on servers or `--tls-ca` on clients.
+One full CRL covering the direct leaf issuer is supported. Other issuers
+are rejected even if present in the CA bundle. Invalid or expired lists
+prevent startup; expiration at runtime blocks new TLS handshakes. Without
+the flag no revocation checking occurs.
 
 ### Running without systemd
 

@@ -21,7 +21,44 @@ func newCertCommand() *cobra.Command {
   {{.Name}}  {{.Short}}{{end}}{{end}}
 {{.LocalFlags.FlagUsages}}`)
 	cmd.AddCommand(newIssueCommand(true), newIssueCommand(false), newInspectCommand(),
-		newInstallCommand(false), newInstallCommand(true))
+		newInstallCommand(false), newInstallCommand(true), newCRLCommand(true), newCRLCommand(false))
+
+	return &cmd
+}
+
+func newCRLCommand(revoke bool) *cobra.Command {
+	var (
+		cmd  cobra.Command
+		dir  string
+		leaf string
+	)
+
+	cmd.Use = "crl"
+	cmd.Short = "Create or refresh the signed ca.crl.pem without dropping revocations"
+	cmd.Args = cobra.NoArgs
+	cmd.Flags().StringVar(&dir, "ca-dir", "", "signing directory containing ca.pem and ca.key (required)")
+
+	if revoke {
+		cmd.Use = "revoke"
+		cmd.Short = "Revoke a leaf certificate and update ca.crl.pem"
+		cmd.Flags().StringVar(&leaf, "cert", "", "certificate to revoke (required)")
+	}
+
+	cmd.RunE = func(cmd *cobra.Command, _ []string) error {
+		if revoke && leaf == "" {
+			return errMissingRevokeCert
+		}
+
+		list, err := certificates.UpdateCRL(dir, leaf)
+		if err != nil {
+			return fmt.Errorf("update CRL: %w", err)
+		}
+
+		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "CRL: %s/ca.crl.pem\nNumber: %s\nRevoked: %d\nNext update: %s\n",
+			dir, list.Number, len(list.RevokedCertificateEntries), list.NextUpdate.Format(time.RFC3339))
+
+		return nil
+	}
 
 	return &cmd
 }

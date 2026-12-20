@@ -36,6 +36,7 @@ func TestRootHelpMatchesProductShape(t *testing.T) {
   --tls-ca FILE          Client: trusted server CAs (default: system roots)
   --tls-server-name NAME Client: expected DNS name or IP (default: QUIC host)
   --tls-client-ca FILE   Server: require clients signed by these CAs
+  --tls-crl FILE         Check peer against signed PEM CRL (explicit CA required)
   --tls-server-only      Server: explicitly allow unauthenticated clients
   --insecure-dev-tls     Use development-only insecure TLS
   -d, --debug            Enable debug logging
@@ -231,6 +232,7 @@ func TestClientTLSFlags(t *testing.T) {
 	cmd := NewRootCommandWithRuntime(nil, nil, nil, Runtime{LogLevel: nil, Run: runner.Run})
 	cmd.SetArgs([]string{
 		"--tls-ca", "roots.pem", "--tls-server-name", "usb.example",
+		"--tls-crl", "ca.crl.pem",
 		"--tls-cert", "client.pem", "--tls-key", "client.key",
 	})
 
@@ -241,7 +243,7 @@ func TestClientTLSFlags(t *testing.T) {
 
 	want := config.TLS{
 		Cert: "client.pem", Key: "client.key", CA: "roots.pem",
-		ServerName: "usb.example", ClientCA: "", ServerOnly: false,
+		ServerName: "usb.example", ClientCA: "", ServerOnly: false, CRL: "ca.crl.pem",
 	}
 	if runner.config.TLS != want || runner.config.DevInsecureTLS {
 		t.Fatalf("unexpected TLS settings: %+v", runner.config)

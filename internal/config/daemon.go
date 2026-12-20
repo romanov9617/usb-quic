@@ -7,6 +7,7 @@ type TLS struct {
 	Key        string `json:"key"`
 	CA         string `json:"ca"`
 	ClientCA   string `json:"client_ca"`
+	CRL        string `json:"crl"`
 	ServerName string `json:"server_name"`
 	ServerOnly bool   `json:"server_only"`
 }

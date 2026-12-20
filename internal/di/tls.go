@@ -9,6 +9,7 @@ import (
 	"os"
 	"time"
 
+	"usb-quic/internal/certificates"
 	"usb-quic/internal/config"
 )
 
@@ -29,6 +30,7 @@ var (
 	errServerName   = errors.New("missing server identity: specify --tls-server-name or a QUIC host")
 	errNoCAs        = errors.New("no valid PEM certificates in CA file")
 	errCertTime     = errors.New("local TLS certificate is expired or not yet valid")
+	errCRLCA        = errors.New("--tls-crl requires --tls-ca on clients or --tls-client-ca on servers")
 )
 
 func serverIdentity(cfg config.Daemon) (string, error) {
@@ -98,7 +100,7 @@ func clientTLSConfig(cfg config.Daemon) (*tls.Config, error) {
 		client.NextProtos = []string{mtlsProto}
 	}
 
-	return client, nil
+	return withRevocations(client, opts.CRL, opts.CA)
 }
 
 func serverTLSConfig(cfg config.Daemon) (*tls.Config, error) {
@@ -142,7 +144,28 @@ func serverTLSConfig(cfg config.Daemon) (*tls.Config, error) {
 		server.NextProtos = []string{mtlsProto}
 	}
 
-	return server, nil
+	return withRevocations(server, opts.CRL, opts.ClientCA)
+}
+
+func withRevocations(cfg *tls.Config, path, caPath string) (*tls.Config, error) {
+	if path == "" {
+		return cfg, nil
+	}
+
+	if caPath == "" {
+		return nil, errCRLCA
+	}
+
+	policy, err := certificates.LoadRevocations(path, caPath)
+	if err != nil {
+		return nil, fmt.Errorf("load --tls-crl: %w", err)
+	}
+
+	cfg.VerifyConnection = func(state tls.ConnectionState) error {
+		return policy.Check(state.VerifiedChains)
+	}
+
+	return cfg, nil
 }
 
 func loadIdentity(opts config.TLS) (tls.Certificate, error) {
