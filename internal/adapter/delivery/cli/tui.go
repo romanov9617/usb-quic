@@ -94,16 +94,16 @@ func (runtime dashboard) panels(endpoint usbip.Endpoint, certDir string) []tui.P
 		{
 			Role: serverRole, Source: runtime.lang.Text("Local USB") + "  /  usbip-host",
 			Tabs: []tui.Tab{
-				{Name: "Devices", Empty: "No local USB devices found", Load: runtime.localRows(false)},
-				{Name: "Exported", Empty: "No devices bound to usbip-host", Load: runtime.localRows(true)},
+				{Name: "Devices", Empty: "No local USB devices found", Load: runtime.localRows(false), CertDir: ""},
+				{Name: "Exported", Empty: "No devices bound to usbip-host", Load: runtime.localRows(true), CertDir: ""},
 				runtime.certificateTab(certDir, serverRole, clientRole),
 			},
 		},
 		{
 			Role: clientRole, Source: "USB/IP  /  " + endpoint.TCPAddress().Host,
 			Tabs: []tui.Tab{
-				{Name: "Remote", Empty: "No devices exported by this host", Load: runtime.remoteRows(endpoint)},
-				{Name: "Ports", Empty: "No imported USB devices", Load: runtime.portRows},
+				{Name: "Remote", Empty: "No devices exported by this host", Load: runtime.remoteRows(endpoint), CertDir: ""},
+				{Name: "Ports", Empty: "No imported USB devices", Load: runtime.portRows, CertDir: ""},
 				runtime.certificateTab(certDir, clientRole, serverRole),
 			},
 		},
@@ -238,8 +238,12 @@ func (runtime dashboard) portRows(ctx context.Context) ([]tui.Item, error) {
 }
 
 func (runtime dashboard) certificateTab(dir, role, peer string) tui.Tab {
+	const expiryWarning = 30 * 24 * time.Hour
+
 	load := func(_ context.Context) ([]tui.Item, error) {
 		var rows []tui.Item
+
+		now := time.Now()
 
 		for _, name := range []string{role + ".pem", peer + "-ca.pem"} {
 			certs, err := certificates.Read(filepath.Join(dir, name))
@@ -254,10 +258,12 @@ func (runtime dashboard) certificateTab(dir, role, peer string) tui.Tab {
 				status := "In date"
 
 				switch {
-				case time.Now().After(cert.NotAfter):
+				case !now.Before(cert.NotAfter):
 					status = "Expired"
-				case time.Now().Before(cert.NotBefore):
+				case now.Before(cert.NotBefore):
 					status = "Not yet valid"
+				case cert.NotAfter.Sub(now) <= expiryWarning:
+					status = "Expires soon"
 				}
 
 				rows = append(rows, tui.Item{
@@ -271,5 +277,5 @@ func (runtime dashboard) certificateTab(dir, role, peer string) tui.Tab {
 		return rows, nil
 	}
 
-	return tui.Tab{Name: "Certificates", Empty: "No service certificates", Load: load}
+	return tui.Tab{Name: "Certificates", Empty: "No service certificates", Load: load, CertDir: dir}
 }

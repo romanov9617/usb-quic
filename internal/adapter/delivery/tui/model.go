@@ -28,9 +28,10 @@ type Loader func(context.Context) ([]Item, error)
 
 // Tab is an independently refreshable view.
 type Tab struct {
-	Name  string
-	Empty string
-	Load  Loader
+	Name    string
+	Empty   string
+	Load    Loader
+	CertDir string
 }
 
 // Panel groups the tabs for a role.
@@ -41,6 +42,7 @@ type Panel struct {
 }
 
 type model struct {
+	certs    *certManager
 	lang     Language
 	ctx      context.Context //nolint:containedctx // Parent of commands for this program's lifetime.
 	cancel   context.CancelFunc
@@ -77,6 +79,9 @@ const (
 	timeout = 10 * time.Second
 	enter   = "enter"
 	escape  = "esc"
+	down    = "down"
+	nextTab = "tab"
+	backTab = "shift+tab"
 )
 
 // Run starts the role picker or opens the requested dashboard directly.
@@ -118,24 +123,44 @@ func (state *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch event := msg.(type) {
 	case tea.WindowSizeMsg:
 		state.width, state.height = event.Width, event.Height
+		if state.certs != nil {
+			state.certs.resize(event.Width)
+		}
 	case tea.KeyPressMsg:
+		if state.certs != nil {
+			return state, state.certKey(event)
+		}
+
 		return state, state.key(event)
 	case snapshot:
 		if event.revision == state.revision {
 			state.accept(event)
 		}
 	case outcome:
-		state.working = false
-		state.message, state.failed = event.message, event.err != nil
-
-		if event.err != nil {
-			state.message = state.lang.Error(event.err)
+		return state, state.finish(event)
+	default:
+		if state.certs != nil {
+			return state, state.certs.input(msg)
 		}
-
-		return state, state.refresh()
 	}
 
 	return state, nil
+}
+
+func (state *model) finish(event outcome) tea.Cmd {
+	state.working = false
+	if state.certs != nil && event.err != nil {
+		return state.certs.retry(state.lang.Error(event.err))
+	}
+
+	state.certs = nil
+	state.message, state.failed = event.message, event.err != nil
+
+	if event.err != nil {
+		state.message = state.lang.Error(event.err)
+	}
+
+	return state.refresh()
 }
 
 func (state *model) current() Tab {
@@ -232,7 +257,7 @@ func (state *model) choose(key string) tea.Cmd {
 	switch key {
 	case "up", "k", "л":
 		state.panel = max(0, state.panel-1)
-	case "down", "j", "о", "tab":
+	case down, "j", "о", nextTab:
 		state.panel = (state.panel + 1) % len(state.panels)
 	case enter:
 		state.picking = false
@@ -249,9 +274,9 @@ func (state *model) navigate(key string) tea.Cmd {
 	switch key {
 	case "up", "k", "л":
 		state.cursor = max(0, state.cursor-1)
-	case "down", "j", "о":
+	case down, "j", "о":
 		state.cursor = min(state.cursor+1, max(0, len(rows)-1))
-	case "tab", "right", "shift+tab", "left", escape:
+	case nextTab, "right", backTab, "left", escape:
 		return state.switchTab(key)
 	case "r", "к":
 		state.message, state.failed = "", false
@@ -260,10 +285,23 @@ func (state *model) navigate(key string) tea.Cmd {
 	case "/":
 		state.search = true
 	case enter:
-		state.confirm = !state.loading && len(rows) > 0 && rows[state.cursor].Apply != nil
+		state.selectRow(rows)
 	}
 
 	return nil
+}
+
+func (state *model) selectRow(rows []Item) {
+	if dir := state.current().CertDir; dir != "" {
+		state.certs = &certManager{
+			role: state.panels[state.panel].Role, dir: dir, lang: state.lang,
+			choice: 0, focus: 0, fields: nil, review: false, problem: "", scroll: 0,
+		}
+
+		return
+	}
+
+	state.confirm = !state.loading && len(rows) > 0 && rows[state.cursor].Apply != nil
 }
 
 func (state *model) switchTab(key string) tea.Cmd {
@@ -286,7 +324,7 @@ func (state *model) switchTab(key string) tea.Cmd {
 	count := len(state.panels[state.panel].Tabs)
 	step := 1
 
-	if key == "left" || key == "shift+tab" {
+	if key == "left" || key == backTab {
 		step = -1
 	}
 

@@ -270,14 +270,32 @@ Override with `--lang ru` or `--lang en`. Russian keyboard shortcuts include
 - **Client** uses Remote to attach devices and Ports to detach them. It
   defaults to the local TCP proxy at `127.0.0.1:3240`. `--remote` targets
   USB/IP, not the QUIC listener. Start the proxy separately.
-- **Certificates** shows validity dates for the local identity and peer CA
-  in `/etc/usb-quic` or `--cert-dir`. It reads files, not live TLS sessions.
+- **Certificates** shows the local identity and peer CA from `/etc/usb-quic`
+  or `--cert-dir` and flags certificates expiring within 30 days.
 
 Use ↑/↓ or `j`/`k` to select, Tab or ←/→ to change tabs, `/` to filter,
 and `r` to refresh. Enter prompts for confirmation: `y` applies, `n` cancels.
 Esc clears the filter or returns to the role picker. Press `q` to quit.
 Changing USB state requires the same sysfs permissions as the CLI.
 Minimum terminal size: 56×14.
+
+### Managing certificates in the TUI
+
+Select **Certificates** and press Enter, even before the first installation.
+The role determines the issued certificate: `tui server` asks for a DNS name
+or IP, `tui client` for the client name.
+
+- On the signing host, create a CA and issue a certificate. Supply the CA
+  directory containing `ca.pem` and `ca.key` and a new output directory.
+- On the target host, install or rotate credentials. Provide **file paths**
+  for the certificate, private key and peer CA bundle. Files are installed
+  into `--cert-dir`. Restart the corresponding service manually.
+- To revoke a certificate on the signing host, supply the CA directory and
+  public leaf certificate path. Distribute the updated `ca.crl.pem` and
+  restart the verifying proxy (see “Revoking a certificate”).
+
+Tab and ↑/↓ move between fields. Enter on the last field opens a review.
+Press `y` to apply, `n` to edit or Esc to go back.
 
 ## CLI
 

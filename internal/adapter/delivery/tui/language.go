@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"strings"
 	"syscall"
@@ -73,6 +74,8 @@ func (lang Language) Error(err error) string {
 		return "Соединение отклонено. Проверьте адрес и запуск прокси"
 	case errors.Is(err, fs.ErrPermission):
 		return "Недостаточно прав: " + err.Error()
+	case errors.Is(err, fs.ErrExist):
+		return "Файл или каталог уже существует: " + err.Error()
 	case errors.Is(err, fs.ErrNotExist):
 		if pathErr, ok := errors.AsType[*fs.PathError](err); ok {
 			return "Не найдено: " + pathErr.Path
@@ -89,8 +92,57 @@ func (lang Language) Error(err error) string {
 }
 
 func russian() map[string]string {
+	messages := russianDashboard()
+	maps.Copy(messages, russianCertificates())
+
+	return messages
+}
+
+func russianCertificates() map[string]string {
 	return map[string]string{
-		"server": "сервер", "client": "клиент",
+		"Manage certificates":                    "Управление сертификатами",
+		"Expires soon":                           "Скоро истекает",
+		"Service directory":                      "Каталог сервиса",
+		"Destination":                            "Куда установить",
+		createCA:                                 "Создать центр сертификации",
+		issueCert:                                "Выпустить сертификат",
+		installCert:                              "Установить сертификаты",
+		rotateCert:                               "Заменить сертификаты",
+		revokeCert:                               "Отозвать сертификат",
+		refreshCRL:                               "Создать или обновить CRL",
+		identityName:                             "Имя",
+		dnsName:                                  "DNS-имя или IP",
+		outputDir:                                "Новый каталог",
+		caDir:                                    "Каталог CA",
+		validDays:                                "Срок в днях",
+		certPath:                                 "Сертификат PEM",
+		keyPath:                                  "Путь к ключу",
+		peerPath:                                 "CA другой стороны",
+		"Keep the signing key on a secure host.": "Храните ключ CA на защищённой машине.",
+		"Create a new key and certificate.":      "Будут созданы новый ключ и сертификат.",
+		"Install without overwriting existing files.":   "Существующие файлы не перезаписываются.",
+		"Replace the identity, key and peer CA.":        "Будут заменены сертификат, ключ и доверенные CA.",
+		"Permanently add a certificate to the CA list.": "Сертификат будет отозван без возможности отмены.",
+		"Sign ca.crl.pem and preserve revocations.":     "Подписать ca.crl.pem с сохранением списка отзывов.",
+		"↑↓ select   Enter open   Esc back":             "↑↓ выбор   Enter открыть   Esc назад",
+		"Tab next   Enter continue   Esc back":          "Tab поле   Enter далее   Esc назад",
+		"Apply?  [y] Yes  [n] Edit":                     "Применить?  [д] Да  [н] Изменить",
+		"Required field":                                "Заполните поле",
+		"Enter a duration from 1 to 3650 days":          "Укажите срок от 1 до 3650 дней",
+		"Installed. Restart usb-quic-%s.service":        "Готово. Перезапустите usb-quic-%s.service",
+		"Distribute ca.crl.pem · %d revoked · until %s": "Передайте ca.crl.pem · отозвано: %d · до %s",
+		"Created": "Создано",
+		"server name must be a DNS hostname or IP address":           "Укажите DNS-имя или IP-адрес сервера",
+		"expected a valid signing CA with enough remaining lifetime": "Проверьте CA и оставшийся срок действия",
+		"certificate does not match the requested role":              "Сертификат не соответствует роли",
+		"expected a leaf certificate issued by this CA":              "Нужен сертификат узла, выданный этим CA",
+		"certificate expired or not yet valid":                       "Сертификат просрочен или ещё не действует",
+	}
+}
+
+func russianDashboard() map[string]string {
+	return map[string]string{
+		serverRole: "сервер", "client": "клиент",
 		"Local USB":                          "Локальные USB",
 		"Choose a workspace":                 "Выберите режим",
 		"↑↓ select   Enter open   q quit":    "↑↓ выбор   Enter открыть   q выход",

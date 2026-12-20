@@ -19,7 +19,7 @@ func testModel(t *testing.T, loaders ...Loader) *model {
 	state.panels = []Panel{{Role: "client", Source: "proxy", Tabs: nil}}
 
 	for _, load := range loaders {
-		state.panels[0].Tabs = append(state.panels[0].Tabs, Tab{Name: "USB", Empty: "Empty", Load: load})
+		state.panels[0].Tabs = append(state.panels[0].Tabs, Tab{Name: "USB", Empty: "Empty", Load: load, CertDir: ""})
 	}
 
 	t.Cleanup(state.stopLoad)

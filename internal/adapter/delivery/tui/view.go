@@ -43,6 +43,8 @@ func (state *model) View() tea.View {
 		content = fmt.Sprintf(state.lang.Text("Resize to %d×%d or larger · q quit"), minWidth, minHeight)
 	case state.picking:
 		content = state.picker()
+	case state.certs != nil:
+		content = state.certs.view(state.width, state.height, state.working)
 	default:
 		content = state.dashboard()
 	}
@@ -168,6 +170,10 @@ func (state *model) table(rows []Item, width int) []string {
 }
 
 func (state *model) action(row Item) string {
+	if state.current().CertDir != "" && !state.search {
+		return label(accent, "Enter  "+state.lang.Text("Manage certificates"))
+	}
+
 	if row.Apply == nil || state.confirm || state.loading || state.working || state.search {
 		return ""
 	}
