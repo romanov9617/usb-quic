@@ -74,7 +74,7 @@ sudo ./install.sh --replace-usbip
 ### Сертификаты и доверие
 
 Для приведённых ниже сервисов нужен systemd с поддержкой `LoadCredential=`
-и `%d`. Получите сертификаты в своей PKI. Файлы `.pem` содержат сертификат
+и `%d`. Используйте свою PKI или команды `usb-quic cert` ниже. Файлы `.pem` содержат сертификат
 узла, затем промежуточные сертификаты. Ключи `.key` — соответствующие
 незашифрованные приватные ключи PEM. Закрытые ключи CA на узлы не копируйте.
 
@@ -97,6 +97,56 @@ systemd передаёт файлы сервису с `DynamicUser=yes` чере
 При смене CA сначала разверните набор со старым и новым CA, затем смените
 сертификаты узлов, после этого удалите старый CA. Перезапускайте затронутые
 сервисы на каждом этапе. Автоматической проверки отзыва по CRL/OCSP нет.
+
+### Управление сертификатами
+
+На защищённой машине выпустите два независимых CA и по одному сертификату
+для сервера и клиента. Замените `usb.example.org` на DNS-имя или IP сервера.
+Для каждого следующего клиента указывайте своё имя и новый каталог.
+
+```bash
+usb-quic cert init-ca --name "USB servers" --out server-ca
+usb-quic cert init-ca --name "USB clients" --out client-ca
+usb-quic cert issue server --ca-dir server-ca --name usb.example.org --out gateway
+usb-quic cert issue client --ca-dir client-ca --name laptop-01 --out laptop
+usb-quic cert inspect gateway/server.pem
+```
+
+`init-ca` создаёт `ca.pem` и `ca.key`. По умолчанию CA действует 3650 дней,
+сертификат узла — 90 дней (`--days` меняет срок). Каждый выпуск генерирует
+новый ключ Ed25519. Каталог `--out` не должен существовать. `inspect`
+показывает срок действия, SAN и отпечаток SHA-256 каждого сертификата в PEM,
+но не проверяет доверие к цепочке.
+
+По защищённому каналу передайте серверу только каталог `gateway` и
+`client-ca/ca.pem`, клиенту — `laptop` и `server-ca/ca.pem`. Сверьте отпечатки
+CA по независимому каналу. `ca.key` остаются на машине выпуска.
+
+```bash
+# На сервере
+sudo usb-quic cert install server --cert gateway/server.pem \
+  --key gateway/server.key --peer-ca client-ca/ca.pem
+
+# На клиенте
+sudo usb-quic cert install client --cert laptop/client.pem \
+  --key laptop/client.key --peer-ca server-ca/ca.pem
+```
+
+`install` создаёт три файла из таблицы в `/etc/usb-quic` (или `--dir`) с
+правами `0600`. Существующие файлы не перезаписываются. После этого пропустите
+команды `sudo install` ниже и настройте `.env`. Для ротации выпустите новую
+пару в новый каталог, передайте её на целевой узел и выполните, например:
+
+```bash
+sudo usb-quic cert rotate server --cert gateway-next/server.pem \
+  --key gateway-next/server.key --peer-ca client-ca/ca.pem
+sudo systemctl restart usb-quic-server.service
+```
+
+`rotate` требует существующий комплект из трёх файлов. Файлы заменяются
+по отдельности: перезапускайте сервис только после успешного завершения.
+Для клиента используйте `rotate client` и `usb-quic-client.service`.
+Новый сертификат не отзывает старый.
 
 ### Настройка без systemd
 

@@ -56,6 +56,7 @@ func TestRootHelpMatchesUSBIPShape(t *testing.T) {
   bind       Bind device to usbip-host.ko
   unbind     Unbind device from usbip-host.ko
   port       Show imported USB devices
+  cert       Manage TLS certificates
 `
 
 	if got := stdout.String(); got != want {

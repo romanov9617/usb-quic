@@ -127,6 +127,7 @@ func NewRootCommandWithRuntime(stdin io.Reader, stdout, stderr io.Writer, runtim
 		newBindCommand(runtime),
 		newUnbindCommand(runtime),
 		newPortCommand(runtime),
+		newCertCommand(),
 		newVersionCommand(),
 	)
 
@@ -178,6 +179,7 @@ func rootHelpTemplate() string {
   bind       Bind device to usbip-host.ko
   unbind     Unbind device from usbip-host.ko
   port       Show imported USB devices
+  cert       Manage TLS certificates
 `
 }
 

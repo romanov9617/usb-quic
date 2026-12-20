@@ -75,7 +75,7 @@ binary remains available at its original path, commonly `/usr/sbin/usbip`.
 ### Certificates and trust
 
 The services require systemd with `LoadCredential=` and `%d` support.
-Provision identities from your PKI. Use PEM chains (leaf first, then
+Provision identities from your PKI or use `usb-quic cert` below. Use PEM chains (leaf first, then
 intermediates) and matching unencrypted PEM keys. Keep CA private keys off
 both hosts.
 
@@ -96,6 +96,54 @@ replace them and restart the affected service. This interrupts USB/IP sessions;
 reattach devices afterwards. For CA rotation, deploy overlapping trust bundles,
 rotate identities, then remove old roots, restarting affected services at each
 step. There is no automatic CRL/OCSP checking.
+
+### Managing certificates
+
+On a protected signing host, create separate CAs for each role. Replace
+`usb.example.org` with the server DNS name or IP. Give each additional
+client a unique name and output directory.
+
+```bash
+usb-quic cert init-ca --name "USB servers" --out server-ca
+usb-quic cert init-ca --name "USB clients" --out client-ca
+usb-quic cert issue server --ca-dir server-ca --name usb.example.org --out gateway
+usb-quic cert issue client --ca-dir client-ca --name laptop-01 --out laptop
+usb-quic cert inspect gateway/server.pem
+```
+
+`init-ca` creates `ca.pem` and `ca.key`. Default validity is 3650 days for
+CAs and 90 days for leaves (override with `--days`). Each issuance generates
+a fresh Ed25519 key. `--out` must not exist. `inspect` displays dates, SANs
+and SHA-256 fingerprints for each PEM certificate without verifying trust.
+
+Securely transfer only `gateway` and `client-ca/ca.pem` to the server and
+`laptop` and `server-ca/ca.pem` to the client. Verify CA fingerprints over
+an independent channel. Keep both `ca.key` files on the signing host.
+
+```bash
+# On the server
+sudo usb-quic cert install server --cert gateway/server.pem \
+  --key gateway/server.key --peer-ca client-ca/ca.pem
+
+# On the client
+sudo usb-quic cert install client --cert laptop/client.pem \
+  --key laptop/client.key --peer-ca server-ca/ca.pem
+```
+
+`install` creates the three files listed above under `/etc/usb-quic` (or
+`--dir`) with mode `0600`, refusing to overwrite files. Skip the `sudo install`
+steps below and configure `.env`. To rotate, issue a fresh pair into a new
+directory, transfer it to the target host and run, for example:
+
+```bash
+sudo usb-quic cert rotate server --cert gateway-next/server.pem \
+  --key gateway-next/server.key --peer-ca client-ca/ca.pem
+sudo systemctl restart usb-quic-server.service
+```
+
+`rotate` requires all three existing files. Files are replaced individually;
+restart only after a successful update. Use `rotate client` and
+`usb-quic-client.service` for clients. Rotation does not revoke prior certificates.
 
 ### Running without systemd
 

@@ -4,6 +4,8 @@ All notable user-visible changes are documented here.
 
 ## Unreleased
 
+- `usb-quic cert` creates signing CAs, issues server and client identities,
+  inspects PEM bundles, and installs or rotates systemd credentials.
 - QUIC supports verified TLS 1.3 and mTLS with PEM identities and CA bundles.
 - The QUIC client TCP listener defaults to loopback. Use `--tcp-listen` to override.
 - Both systemd units now require credentials. Install the three files for each
