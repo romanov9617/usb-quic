@@ -4,6 +4,9 @@ All notable user-visible changes are documented here.
 
 ## Unreleased
 
+- `usb-quic doctor [server|client]` and the Doctor tab check Linux USB drivers,
+  mTLS files, USB/IP connectivity and optional direct QUIC authentication.
+
 - `usb-quic tui [server|client]` opens interactive USB device dashboards
   with search, confirmed actions, and certificate validity information.
   English and Russian are selected automatically or with `--lang en|ru`.

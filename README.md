@@ -249,6 +249,31 @@ usb-quic list -r 127.0.0.1
 Kernel operations such as `attach`, `detach`, `bind`, and `unbind` may require
 root privileges and the appropriate kernel modules.
 
+## Diagnostics
+
+```bash
+usb-quic doctor server
+usb-quic doctor client
+usb-quic doctor client --quic-server 192.0.2.10:4242 --tls-server-name usb.example.org
+```
+
+The default role is client. Doctor reads the kernel release, checks
+`usbip-host` on servers or `vhci_hcd` on clients, and requests a USB/IP device
+list from `127.0.0.1:3240` (override with `--remote` and `--tcp-port`).
+An empty device list is a valid response. To verify QUIC and mTLS directly,
+pass `--quic-server` on the client for a second device list request over
+an authenticated connection. Each network probe has a three-second timeout.
+
+Doctor checks the packaged mTLS layout in `/etc/usb-quic` or `--cert-dir`,
+not the live process configuration. It needs read access to the private key
+to check the certificate/key pair. It checks role, validity, key permissions,
+peer CAs and the signature and dates of `client.crl.pem` on servers or
+`server.crl.pem` on clients, if present. `--tls-crl FILE` requires a specific CRL.
+
+Results are `OK`, `WARN`, `FAIL` or `SKIP`. Any failure produces exit code 1.
+In the TUI open **Doctor** and press `r` to repeat checks. The `tui` command
+accepts the same network probe flags as `doctor`.
+
 ## Terminal dashboards (TUI)
 
 Run `usb-quic tui` to choose a role or open a dashboard directly:

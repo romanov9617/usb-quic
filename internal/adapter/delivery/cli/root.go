@@ -128,6 +128,7 @@ func NewRootCommandWithRuntime(stdin io.Reader, stdout, stderr io.Writer, runtim
 		newUnbindCommand(runtime),
 		newPortCommand(runtime),
 		newCertCommand(),
+		newDoctorCommand(&opts),
 		newTUICommand(runtime, &opts),
 		newVersionCommand(),
 	)
@@ -181,6 +182,7 @@ func rootHelpTemplate() string {
   unbind     Unbind device from usbip-host.ko
   port       Show imported USB devices
   cert       Manage TLS certificates
+  doctor     Check drivers, credentials and connectivity
   tui        Open the server or client dashboard
 `
 }

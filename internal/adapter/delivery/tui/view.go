@@ -9,17 +9,18 @@ import (
 )
 
 const (
-	minWidth   = 56
-	minHeight  = 14
-	frameLines = 12
-	idWidth    = 16
-	stateWidth = 17
-	gutter     = 4
-	accent     = "#5EEAD4"
-	muted      = "#94A3B8"
-	ink        = "#0F172A"
-	warning    = "#FBBF24"
-	failure    = "#FB7185"
+	doctorTabName = "Doctor"
+	minWidth      = 56
+	minHeight     = 14
+	frameLines    = 12
+	idWidth       = 16
+	stateWidth    = 17
+	gutter        = 4
+	accent        = "#5EEAD4"
+	muted         = "#94A3B8"
+	ink           = "#0F172A"
+	warning       = "#FBBF24"
+	failure       = "#FB7185"
 )
 
 func label(color, text string) string {
@@ -86,10 +87,16 @@ func (state *model) dashboard() string {
 	width := state.width - gutter
 	rows := state.filtered()
 	text := state.lang.Text
+
+	column := text("DEVICE / IDENTITY")
+	if state.current().Name == doctorTabName {
+		column = text("CHECK")
+	}
+
 	title := fmt.Sprintf(" USB / QUIC   %s    %s", strings.ToUpper(text(panel.Role)), clean(panel.Source))
 	lines := make([]string, 0, state.height)
 	lines = append(lines, bar(title, true, width), "", state.tabs(), state.summary(len(rows)),
-		label(muted, columns("ID", text("DEVICE / IDENTITY"), text("STATE"), width)))
+		label(muted, columns("ID", column, text("STATE"), width)))
 
 	lines = append(lines, state.table(rows, width)...)
 	lines = append(lines, label(muted, strings.Repeat("─", width)))
@@ -117,7 +124,12 @@ func (state *model) tabs() string {
 		tabs = append(tabs, bar(text, index == state.tab, lipgloss.Width(text)))
 	}
 
-	return strings.Join(tabs, "  ")
+	line := strings.Join(tabs, "  ")
+	if lipgloss.Width(line) > state.width-gutter {
+		return strings.Join(tabs, "")
+	}
+
+	return line
 }
 
 func (state *model) summary(count int) string {
@@ -170,6 +182,10 @@ func (state *model) table(rows []Item, width int) []string {
 }
 
 func (state *model) action(row Item) string {
+	if state.current().Name == doctorTabName && row.Action != "" {
+		return label(warning, "→ "+row.Action)
+	}
+
 	if state.current().CertDir != "" && !state.search {
 		return label(accent, "Enter  "+state.lang.Text("Manage certificates"))
 	}

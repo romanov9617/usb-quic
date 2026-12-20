@@ -57,6 +57,7 @@ func TestRootHelpMatchesUSBIPShape(t *testing.T) {
   unbind     Unbind device from usbip-host.ko
   port       Show imported USB devices
   cert       Manage TLS certificates
+  doctor     Check drivers, credentials and connectivity
   tui        Open the server or client dashboard
 `
 
