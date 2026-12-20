@@ -34,7 +34,7 @@ type TCPStreamOpener struct {
 func NewTCPStreamOpener(address string) *TCPStreamOpener {
 	return &TCPStreamOpener{
 		address: address,
-		//nolint:exhaustruct // Default Dialer is sufficient for the TCP prototype transport.
+		//nolint:exhaustruct_v5 // Default Dialer is sufficient for the TCP prototype transport.
 		dialer: net.Dialer{},
 	}
 }

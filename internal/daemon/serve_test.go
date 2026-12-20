@@ -88,6 +88,7 @@ func testDaemon(streamOpener transport.StreamOpener) *Daemon {
 		Daemonize:      false,
 		Debug:          false,
 		DevInsecureTLS: false,
+		TLS:            config.DefaultTLS(),
 		PIDFile:        "",
 		QUICAddr:       "",
 		QUICListen:     "",

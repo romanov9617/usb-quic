@@ -15,15 +15,15 @@
 
 ## Статус
 
-Проект пока не готов к production. QUIC transport требует
-`--insecure-dev-tls`: сервер создаёт временный self-signed сертификат, а клиент
-не проверяет сертификат.
+QUIC поддерживает TLS 1.3 и взаимную аутентификацию (mTLS). Примеры systemd
+требуют mTLS. Проект остаётся экспериментальным.
 
 Автоматическими тестами проверяются:
 
 - обработка USB/IP `DEVLIST` и `IMPORT`;
 - адаптеры `vhci_hcd`, `usbip-host` и sysfs на fixtures;
 - TCP и QUIC stream forwarding;
+- TLS и mTLS, включая отказ при неверном имени или недоверенном сертификате;
 - CLI-команды `list`, `attach`, `detach`, `bind`, `unbind` и `port`.
 
 Не гарантируются:
@@ -71,7 +71,58 @@ sudo ./install.sh --replace-usbip
 
 ## Настройка Сервисов
 
-Следующая конфигурация использует небезопасный development TLS.
+### Сертификаты и доверие
+
+Для приведённых ниже сервисов нужен systemd с поддержкой `LoadCredential=`
+и `%d`. Получите сертификаты в своей PKI. Файлы `.pem` содержат сертификат
+узла, затем промежуточные сертификаты. Ключи `.key` — соответствующие
+незашифрованные приватные ключи PEM. Закрытые ключи CA на узлы не копируйте.
+
+| Узел | Сертификат и ключ | Доверенные CA в PEM |
+|---|---|---|
+| Сервер | `server.pem` (`serverAuth`, DNS или IP в SAN), `server.key` | `client-ca.pem` для проверки клиентов |
+| Клиент | `client.pem` (`clientAuth`), `client.key` | `server-ca.pem` для проверки сервера |
+
+Выделите отдельный CA для клиентов: любой принятый клиент получает доступ
+ко всем экспортированным устройствам. Доступ к локальному порту клиента
+также даёт возможность использовать его сертификат. Оставьте порт на
+loopback и закройте внешний доступ к TCP-порту `3240` штатного `usbipd`,
+иначе к нему можно подключиться в обход mTLS.
+
+systemd передаёт файлы сервису с `DynamicUser=yes` через каталог учётных
+данных. При обновлении замените старые `.env` по образцам и установите
+файлы до перезапуска: новые юниты требуют все три файла для своей роли.
+Для ротации замените файлы и перезапустите соответствующий сервис.
+Это прерывает USB/IP-сессии; устройства потребуется подключить заново.
+При смене CA сначала разверните набор со старым и новым CA, затем смените
+сертификаты узлов, после этого удалите старый CA. Перезапускайте затронутые
+сервисы на каждом этапе. Автоматической проверки отзыва по CRL/OCSP нет.
+
+### Настройка без systemd
+
+```bash
+# Сервер с обязательной проверкой клиента
+usb-quicd --transport quic-server --quic-listen 0.0.0.0:4242 \
+  --tls-cert server.pem --tls-key server.key --tls-client-ca client-ca.pem
+
+# Клиент
+usb-quicd --transport quic-client --quic-server usb.example.org:4242 \
+  --tls-ca server-ca.pem --tls-cert client.pem --tls-key client.key
+```
+
+Клиент сверяет имя или IP из `--quic-server` с SAN. При подключении по IP
+с DNS-сертификатом задайте `--tls-server-name usb.example.org`. Без `--tls-ca`
+используются системные CA, с ним — только указанный файл. Проверка сервера
+происходит при первом TCP-подключении к прокси.
+
+Для одностороннего TLS замените `--tls-client-ca client-ca.pem` на
+`--tls-server-only` на сервере и уберите `--tls-cert` и `--tls-key` на клиенте.
+Тогда любой, кто может подключиться к серверу, получает доступ без
+аутентификации. Режимы обеих сторон должны совпадать. `--insecure-dev-tls`
+отключает проверку сервера и допустим только для локальных экспериментов
+без параметров `--tls-*`. Режим `--transport tcp` не шифрует трафик.
+
+### Настройка systemd
 
 ### Серверная машина
 
@@ -79,6 +130,7 @@ sudo ./install.sh --replace-usbip
 устройства:
 
 ```bash
+sudo install -o root -g root -m 0600 server.pem server.key client-ca.pem /etc/usb-quic/
 sudo cp /etc/usb-quic/server.env.example /etc/usb-quic/server.env
 sudo systemctl enable --now usb-quic-server.service
 sudo systemctl status usb-quic-server.service
@@ -89,9 +141,10 @@ sudo systemctl status usb-quic-server.service
 
 ### Клиентская машина
 
-Перед включением сервиса замените `SERVER_ADDRESS`:
+Перед включением сервиса замените `SERVER_ADDRESS` на имя или IP из SAN сервера:
 
 ```bash
+sudo install -o root -g root -m 0600 client.pem client.key server-ca.pem /etc/usb-quic/
 sudo cp /etc/usb-quic/client.env.example /etc/usb-quic/client.env
 sudo editor /etc/usb-quic/client.env
 sudo systemctl enable --now usb-quic-client.service

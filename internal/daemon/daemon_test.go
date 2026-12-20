@@ -40,6 +40,7 @@ func TestRunCreatesAndRemovesPIDFile(t *testing.T) {
 			Daemonize:      false,
 			Debug:          false,
 			DevInsecureTLS: false,
+			TLS:            config.DefaultTLS(),
 			PIDFile:        pidFile,
 			QUICAddr:       "",
 			QUICListen:     "",
@@ -84,6 +85,7 @@ func TestRunReturnsPIDFileWriteError(t *testing.T) {
 		Daemonize:      false,
 		Debug:          false,
 		DevInsecureTLS: false,
+		TLS:            config.DefaultTLS(),
 		PIDFile:        filepath.Join(t.TempDir(), "missing", "usbipd.pid"),
 		QUICAddr:       "",
 		QUICListen:     "",
@@ -113,6 +115,7 @@ func TestRunReturnsListenError(t *testing.T) {
 		Daemonize:      false,
 		Debug:          false,
 		DevInsecureTLS: false,
+		TLS:            config.DefaultTLS(),
 		PIDFile:        "",
 		QUICAddr:       "",
 		QUICListen:     "",
@@ -146,6 +149,7 @@ func TestRunClosesListenerOnCancel(t *testing.T) {
 			Daemonize:      false,
 			Debug:          false,
 			DevInsecureTLS: false,
+			TLS:            config.DefaultTLS(),
 			PIDFile:        "",
 			QUICAddr:       "",
 			QUICListen:     "",
@@ -187,6 +191,7 @@ func TestRunWaitsForActiveConnectionHandlers(t *testing.T) {
 		Daemonize:      false,
 		Debug:          false,
 		DevInsecureTLS: false,
+		TLS:            config.DefaultTLS(),
 		PIDFile:        "",
 		QUICAddr:       "",
 		QUICListen:     "",
@@ -238,6 +243,7 @@ func TestListenAddress(t *testing.T) {
 				Daemonize:      false,
 				Debug:          false,
 				DevInsecureTLS: false,
+				TLS:            config.DefaultTLS(),
 				PIDFile:        "",
 				QUICAddr:       "",
 				QUICListen:     "",
@@ -257,6 +263,7 @@ func TestListenAddress(t *testing.T) {
 				Daemonize:      false,
 				Debug:          false,
 				DevInsecureTLS: false,
+				TLS:            config.DefaultTLS(),
 				PIDFile:        "",
 				QUICAddr:       "",
 				QUICListen:     "",
@@ -276,6 +283,7 @@ func TestListenAddress(t *testing.T) {
 				Daemonize:      false,
 				Debug:          false,
 				DevInsecureTLS: false,
+				TLS:            config.DefaultTLS(),
 				PIDFile:        "",
 				QUICAddr:       "",
 				QUICListen:     "",
@@ -300,6 +308,23 @@ func TestListenAddress(t *testing.T) {
 	}
 }
 
+func TestQUICClientDefaultsToLoopback(t *testing.T) {
+	t.Parallel()
+
+	cfg := daemonConfig("", "")
+	cfg.TransportMode = "quic-client"
+	cfg.TCPPort = testTCPPort
+
+	if got := listenAddress(cfg); got != "127.0.0.1:3241" {
+		t.Fatalf("unexpected default listener: %s", got)
+	}
+
+	cfg.BindIPv6 = true
+	if got := listenAddress(cfg); got != "[::1]:3241" {
+		t.Fatalf("unexpected IPv6 listener: %s", got)
+	}
+}
+
 func TestUpstreamAddress(t *testing.T) {
 	t.Parallel()
 
@@ -320,6 +345,7 @@ func daemonConfig(tcpListen, upstream string) config.Daemon {
 		Daemonize:      false,
 		Debug:          false,
 		DevInsecureTLS: false,
+		TLS:            config.DefaultTLS(),
 		PIDFile:        "",
 		QUICAddr:       "",
 		QUICListen:     "",

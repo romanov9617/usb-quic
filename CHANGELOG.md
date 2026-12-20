@@ -4,6 +4,11 @@ All notable user-visible changes are documented here.
 
 ## Unreleased
 
+- QUIC supports verified TLS 1.3 and mTLS with PEM identities and CA bundles.
+- The QUIC client TCP listener defaults to loopback. Use `--tcp-listen` to override.
+- Both systemd units now require credentials. Install the three files for each
+  host and migrate existing `.env` files before restarting (see README).
+
 ## v0.1.0
 
 First preview release.

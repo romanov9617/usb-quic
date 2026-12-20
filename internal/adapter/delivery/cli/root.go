@@ -95,7 +95,7 @@ func NewRootCommandWithRuntime(stdin io.Reader, stdout, stderr io.Writer, runtim
 		tcpPort: adapterusbip.DefaultPort,
 	}
 
-	//nolint:exhaustruct // Cobra commands intentionally set only behavior relevant to this CLI.
+	//nolint:exhaustruct_v5 // Cobra commands intentionally set only behavior relevant to this CLI.
 	cmd := &cobra.Command{
 		Use:           appName + " [--debug] [--log] [--tcp-port PORT] [version]\n             [help] <command> <args>",
 		Short:         "USB/IP-compatible CLI over QUIC",

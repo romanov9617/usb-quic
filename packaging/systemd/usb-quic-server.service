@@ -7,6 +7,10 @@ After=network-online.target
 [Service]
 Type=simple
 EnvironmentFile=/etc/usb-quic/server.env
+LoadCredential=server.pem:/etc/usb-quic/server.pem
+LoadCredential=server.key:/etc/usb-quic/server.key
+LoadCredential=client-ca.pem:/etc/usb-quic/client-ca.pem
+WorkingDirectory=%d
 ExecStart=/usr/local/bin/usb-quicd $USB_QUIC_ARGS
 Restart=on-failure
 RestartSec=3

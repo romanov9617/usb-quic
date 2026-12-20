@@ -292,7 +292,7 @@ func readEOF(t *testing.T, reader io.Reader) string {
 }
 
 func testClientTLSConfig() *tls.Config {
-	//nolint:exhaustruct // Test config intentionally sets only handshake-relevant fields.
+	//nolint:exhaustruct_v5 // Test config intentionally sets only handshake-relevant fields.
 	return &tls.Config{
 		InsecureSkipVerify: true, //nolint:gosec // Test uses an ephemeral self-signed certificate.
 		NextProtos:         []string{testQUICNextProto},
@@ -307,9 +307,9 @@ func testServerTLSConfig(t *testing.T) *tls.Config {
 		t.Fatalf("generate key: %v", err)
 	}
 
-	template := x509.Certificate{ //nolint:exhaustruct // Test certificate sets only required fields.
+	template := x509.Certificate{ //nolint:exhaustruct_v5 // Test certificate sets only required fields.
 		SerialNumber: big.NewInt(1),
-		Subject: pkix.Name{ //nolint:exhaustruct // Test subject only needs a common name.
+		Subject: pkix.Name{ //nolint:exhaustruct_v5 // Test subject only needs a common name.
 			CommonName: testQUICNextProto,
 		},
 		NotBefore: time.Now().Add(-time.Minute),
@@ -340,7 +340,7 @@ func testServerTLSConfig(t *testing.T) *tls.Config {
 		t.Fatalf("parse key pair: %v", err)
 	}
 
-	//nolint:exhaustruct // Test config intentionally sets only handshake-relevant fields.
+	//nolint:exhaustruct_v5 // Test config intentionally sets only handshake-relevant fields.
 	return &tls.Config{
 		Certificates: []tls.Certificate{cert},
 		NextProtos:   []string{testQUICNextProto},

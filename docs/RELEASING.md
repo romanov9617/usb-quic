@@ -2,7 +2,7 @@
 
 ## Version Policy
 
-Use `v0.x.y` while QUIC requires insecure development TLS or real-hardware
+Use `v0.x.y` while real-hardware
 compatibility remains unverified. Publishing `v1.0.0` communicates a stable,
 secure, supported contract and should not be used only to mark the first
 release.

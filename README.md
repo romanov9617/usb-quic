@@ -15,15 +15,15 @@ The project currently provides:
 
 ## Status
 
-This project is not production-ready yet. QUIC transport currently requires
-`--insecure-dev-tls`, which uses an ephemeral self-signed server certificate
-and disables certificate verification on the client.
+QUIC supports TLS 1.3 and mutual authentication (mTLS). The systemd examples
+require mTLS. The project remains experimental.
 
 Verified by automated tests:
 
 - USB/IP `DEVLIST` and `IMPORT` protocol handling;
 - local `vhci_hcd`, `usbip-host`, and sysfs adapters using fixtures;
 - TCP and QUIC stream forwarding;
+- TLS and mTLS, including rejection of wrong names and untrusted certificates;
 - CLI behavior for `list`, `attach`, `detach`, `bind`, `unbind`, and `port`.
 
 Not guaranteed:
@@ -72,7 +72,56 @@ binary remains available at its original path, commonly `/usr/sbin/usbip`.
 
 ## Service Setup
 
-The following setup uses development-only insecure TLS.
+### Certificates and trust
+
+The services require systemd with `LoadCredential=` and `%d` support.
+Provision identities from your PKI. Use PEM chains (leaf first, then
+intermediates) and matching unencrypted PEM keys. Keep CA private keys off
+both hosts.
+
+| Host | Identity | Trusted PEM bundle |
+|---|---|---|
+| Server | `server.pem` (`serverAuth`, DNS or IP SAN), `server.key` | `client-ca.pem` for clients |
+| Client | `client.pem` (`clientAuth`), `client.key` | `server-ca.pem` for servers |
+
+Use a dedicated client CA: all accepted clients can access all exported
+devices. Anyone reaching the client's local TCP port can use its identity.
+Keep that port on loopback and block external TCP access to stock `usbipd`
+on port `3240` to prevent bypassing mTLS.
+
+systemd supplies these files to the dynamic service user in its credentials
+directory. On upgrade, migrate old `.env` files using the new examples and
+install all three required files per host before restarting. To rotate files,
+replace them and restart the affected service. This interrupts USB/IP sessions;
+reattach devices afterwards. For CA rotation, deploy overlapping trust bundles,
+rotate identities, then remove old roots, restarting affected services at each
+step. There is no automatic CRL/OCSP checking.
+
+### Running without systemd
+
+```bash
+# Server requiring client authentication
+usb-quicd --transport quic-server --quic-listen 0.0.0.0:4242 \
+  --tls-cert server.pem --tls-key server.key --tls-client-ca client-ca.pem
+
+# Client
+usb-quicd --transport quic-client --quic-server usb.example.org:4242 \
+  --tls-ca server-ca.pem --tls-cert client.pem --tls-key client.key
+```
+
+The client checks the `--quic-server` host against the certificate SAN.
+Use `--tls-server-name usb.example.org` when dialing an IP with a DNS
+certificate. `--tls-ca` replaces the default system roots. Server verification
+occurs on the first local TCP connection.
+
+For server-only TLS, replace `--tls-client-ca client-ca.pem` with
+`--tls-server-only` on the server and omit `--tls-cert` and `--tls-key`
+on the client. Anyone reaching the server can then connect without credentials.
+Both peers must use matching modes. `--insecure-dev-tls` disables server
+verification and is for local testing only, without `--tls-*` options.
+`--transport tcp` is plaintext.
+
+### systemd setup
 
 ### Server machine
 
@@ -80,6 +129,7 @@ The stock `usbipd` must be installed, running, and exporting the required USB
 devices. Configure and start the server-side proxy:
 
 ```bash
+sudo install -o root -g root -m 0600 server.pem server.key client-ca.pem /etc/usb-quic/
 sudo cp /etc/usb-quic/server.env.example /etc/usb-quic/server.env
 sudo systemctl enable --now usb-quic-server.service
 sudo systemctl status usb-quic-server.service
@@ -90,9 +140,10 @@ The example listens for QUIC on UDP port `4242` and forwards streams to stock
 
 ### Client machine
 
-Edit `SERVER_ADDRESS` before enabling the client service:
+Replace `SERVER_ADDRESS` with a name or IP in the server SAN before enabling:
 
 ```bash
+sudo install -o root -g root -m 0600 client.pem client.key server-ca.pem /etc/usb-quic/
 sudo cp /etc/usb-quic/client.env.example /etc/usb-quic/client.env
 sudo editor /etc/usb-quic/client.env
 sudo systemctl enable --now usb-quic-client.service
