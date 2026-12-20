@@ -26,18 +26,22 @@ func attachRemote(ctx context.Context, endpoint adapterusbip.Endpoint, busid str
 
 		return 0, fmt.Errorf("%w: dial usbip %s: got %T", ErrUnexpectedConnectionType, address, conn)
 	}
+	defer func() { _ = tcpConn.Close() }()
 
+	// Cancellation must interrupt IMPORT, but never close the socket after handoff.
+	stop := context.AfterFunc(ctx, func() { _ = tcpConn.Close() })
 	device, err := adapterusbip.ImportDeviceConn(tcpConn, busid)
-	if err != nil {
-		_ = tcpConn.Close()
 
+	if !stop() {
+		return 0, fmt.Errorf("cancel USB/IP import: %w", ctx.Err())
+	}
+
+	if err != nil {
 		return 0, fmt.Errorf("import usbip device %s from %s: %w", busid, address, err)
 	}
 
 	file, err := tcpConn.File()
 	if err != nil {
-		_ = tcpConn.Close()
-
 		return 0, fmt.Errorf("duplicate usbip socket fd: %w", err)
 	}
 	defer func() {
@@ -51,20 +55,15 @@ func attachRemote(ctx context.Context, endpoint adapterusbip.Endpoint, busid str
 
 	port, err := controller.AttachDevice(file.Fd(), device.Busnum, device.Devnum, device.Speed)
 	if err != nil {
-		_ = tcpConn.Close()
-
 		return 0, fmt.Errorf("attach usbip device %s to vhci_hcd: %w", busid, err)
 	}
 
 	err = controller.RecordConnection(port, endpoint.Host, strconv.Itoa(endpoint.Port), busid)
 	if err != nil {
 		_ = controller.DetachDevice(port)
-		_ = tcpConn.Close()
 
 		return 0, fmt.Errorf("record vhci_hcd connection for port %d: %w", port, err)
 	}
-
-	_ = tcpConn.Close()
 
 	return port, nil
 }

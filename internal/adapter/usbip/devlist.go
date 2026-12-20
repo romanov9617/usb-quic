@@ -97,6 +97,9 @@ func ListExportedDevices(ctx context.Context, endpoint Endpoint) ([]Device, erro
 		_ = conn.Close()
 	}()
 
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
+
 	return ListExportedDevicesConn(conn)
 }
 

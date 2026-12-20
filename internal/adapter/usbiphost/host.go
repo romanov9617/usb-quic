@@ -154,6 +154,13 @@ func (controller Controller) isHub(devicePath string) bool {
 	return class == usbClassHub
 }
 
+// IsExported reports whether the local sysfs device is bound to usbip-host.
+func IsExported(devicePath string) (bool, error) {
+	driver, err := currentDriver(devicePath)
+
+	return driver == usbipHostDriver, err
+}
+
 func currentDriver(devicePath string) (string, error) {
 	target, err := os.Readlink(filepath.Join(devicePath, driverLink))
 	if err != nil {
