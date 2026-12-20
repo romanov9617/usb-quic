@@ -4,6 +4,10 @@ All notable user-visible changes are documented here.
 
 ## Unreleased
 
+- `usb-quic tui [server|client]` opens interactive USB device dashboards
+  with search, confirmed actions, and certificate validity information.
+  English and Russian are selected automatically or with `--lang en|ru`.
+
 - `usb-quic cert revoke` and `cert crl` maintain signed revocation lists.
   `usb-quicd --tls-crl` checks peer certificates against a local CRL.
 - `usb-quic cert` creates signing CAs, issues server and client identities,

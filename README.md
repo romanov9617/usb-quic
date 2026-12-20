@@ -249,6 +249,36 @@ usb-quic list -r 127.0.0.1
 Kernel operations such as `attach`, `detach`, `bind`, and `unbind` may require
 root privileges and the appropriate kernel modules.
 
+## Terminal dashboards (TUI)
+
+Run `usb-quic tui` to choose a role or open a dashboard directly:
+
+```bash
+usb-quic tui server
+usb-quic tui client
+usb-quic tui client --remote 127.0.0.1 --tcp-port 13240
+usb-quic tui --lang ru
+```
+
+The dashboards and `tui` help automatically select Russian for a Russian
+locale (`LC_ALL`, then `LC_MESSAGES`, then `LANG`) and English otherwise.
+Override with `--lang ru` or `--lang en`. Russian keyboard shortcuts include
+`д`/`н` for yes/no, `к` to refresh, `й` to quit and `о`/`л` for down/up.
+
+- **Server** lists local devices and those bound to `usbip-host`. Select a
+  device and press Enter to export it or stop exporting it.
+- **Client** uses Remote to attach devices and Ports to detach them. It
+  defaults to the local TCP proxy at `127.0.0.1:3240`. `--remote` targets
+  USB/IP, not the QUIC listener. Start the proxy separately.
+- **Certificates** shows validity dates for the local identity and peer CA
+  in `/etc/usb-quic` or `--cert-dir`. It reads files, not live TLS sessions.
+
+Use ↑/↓ or `j`/`k` to select, Tab or ←/→ to change tabs, `/` to filter,
+and `r` to refresh. Enter prompts for confirmation: `y` applies, `n` cancels.
+Esc clears the filter or returns to the role picker. Press `q` to quit.
+Changing USB state requires the same sysfs permissions as the CLI.
+Minimum terminal size: 56×14.
+
 ## CLI
 
 Common commands:
